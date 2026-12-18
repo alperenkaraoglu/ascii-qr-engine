@@ -18,7 +18,7 @@ Metin ASCII art veya görsel girdilerini (`PNG`, `JPG`, `WebP`), üzerine gelind
 Hiçbir dosya indirmeden şu iki satırı sitene yapıştırman yeterlidir:
 
 ```html
-<script src="https://alperenk.com/ascii-qr-engine/ascii-qr.js"></script>
+<script src="https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js"></script>
 <ascii-qr value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
 
@@ -26,8 +26,8 @@ Hiçbir dosya indirmeden şu iki satırı sitene yapıştırman yeterlidir:
 
 ```html
 <!-- Görsel + otomatik zemin/renk paleti -->
-<script src="https://alperenk.com/ascii-qr-engine/ascii-qr.js"></script>
-<ascii-qr src="https://alperenk.com/ascii-qr-engine/assets/10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu"></ascii-qr>
+<script src="https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js"></script>
+<ascii-qr src="https://alperenkaraoglu.github.io/ascii-qr-engine/assets/10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
 
 Kendi sunucunda barındırmak istersen `ascii-qr.js` dosyasını indirip `<script src="./ascii-qr.js"></script>` biçiminde yerel yoldan da çağırabilirsin.

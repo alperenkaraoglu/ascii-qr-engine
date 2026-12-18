@@ -326,8 +326,8 @@ try {
   await page.locator('.embed-select-btn[data-select="01-question"]').click();
   const showcaseEmbed = await page.locator('#embed-code').textContent();
   const showcaseNote = (await page.locator('#embed-note').textContent()) || '';
-  assert.ok(showcaseEmbed.includes('https://alperenk.com/ascii-qr-engine/ascii-qr.js'), `Missing full script URL: ${showcaseEmbed}`);
-  assert.ok(showcaseEmbed.includes('https://alperenk.com/ascii-qr-engine/assets/06-question.png'), `Missing full asset URL: ${showcaseEmbed}`);
+  assert.ok(showcaseEmbed.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js'), `Missing full script URL: ${showcaseEmbed}`);
+  assert.ok(showcaseEmbed.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/assets/06-question.png'), `Missing full asset URL: ${showcaseEmbed}`);
   assert.ok(showcaseNote.trim().length > 0, 'Expected non-empty #embed-note for showcase card');
 
   const countBeforeReject = await page.locator('#gallery .card').count();
@@ -359,7 +359,7 @@ try {
   await page.locator('#gallery .card[data-custom="true"] .embed-select-btn').first().click();
   const customEmbed = await page.locator('#embed-code').textContent();
   const customNote = (await page.locator('#embed-note').textContent()) || '';
-  assert.ok(customEmbed.includes('https://alperenk.com/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card: ${customEmbed}`);
+  assert.ok(customEmbed.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card: ${customEmbed}`);
   assert.ok(customEmbed.includes('./assets/'), `Expected ./assets/ path for custom upload: ${customEmbed}`);
   assert.ok(customNote.includes('src'), `Expected custom src note, got: ${customNote}`);
   console.log('PASS Test F: Full-URL embed snippets & upload guardrails (fake PNG, SVG, >5MB) verified.');
