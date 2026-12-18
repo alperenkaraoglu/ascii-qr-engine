@@ -357,12 +357,42 @@ try {
   }
 
   await page.locator('#gallery .card[data-custom="true"] .embed-select-btn').first().click();
-  const customEmbed = await page.locator('#embed-code').textContent();
+  await page.waitForTimeout(250);
+  const modeVisible = await page.locator('#embed-mode-toggle').isVisible();
+  assert.ok(modeVisible, 'Expected #embed-mode-toggle to be visible for custom card');
+  const customPreview = (await page.locator('#embed-code').textContent()) || '';
+  const customFull = await page.locator('#embed-code').getAttribute('data-full-code');
   const customNote = (await page.locator('#embed-note').textContent()) || '';
-  assert.ok(customEmbed.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card: ${customEmbed}`);
-  assert.ok(customEmbed.includes('./assets/'), `Expected ./assets/ path for custom upload: ${customEmbed}`);
-  assert.ok(customNote.includes('src'), `Expected custom src note, got: ${customNote}`);
-  console.log('PASS Test F: Full-URL embed snippets & upload guardrails (fake PNG, SVG, >5MB) verified.');
+  assert.ok(customPreview.includes('data:image/'), `Expected compact data:image preview, got: ${customPreview}`);
+  assert.ok(customFull && customFull.includes('src="data:image/'), `Expected full inline data:image URI in data-full-code`);
+  assert.ok(customFull.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card`);
+  assert.ok(customNote.includes('gömüldü'), `Expected inline embed note, got: ${customNote}`);
+  await page.locator('#embed-panel').screenshot({ path: path.join(shotsDir, '06-custom-embed-panel.png') });
+
+  // Verify the exact copied Tek Parça snippet works standalone (using local ascii-qr.js to stay offline)
+  const localSnippet = customFull.replace('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js', `${baseUrl}/ascii-qr.js`);
+  const snippetPage = await context.newPage();
+  await snippetPage.setContent(`<!doctype html><html><body>${localSnippet}</body></html>`);
+  await snippetPage.waitForFunction(() => document.querySelector('ascii-qr')?.getAttribute('data-ready') === 'true', null, { timeout: 6000 });
+  const snippetFg = await snippetPage.locator('ascii-qr').getAttribute('data-detected-fg');
+  assert.notEqual(snippetFg, '#f4cb5a', `Standalone inline snippet fell back to butterfly (${snippetFg})`);
+  await snippetPage.locator('ascii-qr').hover();
+  await snippetPage.waitForFunction(() => document.querySelector('ascii-qr')?.getAttribute('data-state') === 'qr', null, { timeout: 5000 });
+  const snippetQr = decodePngBuffer(await snippetPage.locator('ascii-qr canvas').screenshot(), 'attemptBoth');
+  assert.equal(snippetQr, newTarget, `Standalone snippet QR mismatch: ${snippetQr}`);
+  await snippetPage.close();
+
+  // Switch to Kısa Kod mode
+  await page.locator('.mode-btn[data-mode="path"]').click();
+  const pathEmbed = (await page.locator('#embed-code').textContent()) || '';
+  const pathNote = (await page.locator('#embed-note').textContent()) || '';
+  assert.ok(pathEmbed.includes('./assets/'), `Expected ./assets/ path in Kısa Kod mode: ${pathEmbed}`);
+  assert.ok(pathNote.includes('src'), `Expected custom src note in Kısa Kod mode, got: ${pathNote}`);
+
+  // Switch back to showcase card -> toggle hides
+  await page.locator('.embed-select-btn[data-select="01-question"]').click();
+  assert.equal(await page.locator('#embed-mode-toggle').isVisible(), false, 'Expected #embed-mode-toggle hidden for showcase card');
+  console.log(`PASS Test F: Full-URL embed, Tek Parça inline (${(customFull.length / 1024).toFixed(1)} KB standalone QR verified), Kısa Kod & upload guardrails verified.`);
 
   // Test C2: Minimal embed-example.html
   await page.goto(`${baseUrl}/embed-example.html`, { waitUntil: 'networkidle' });

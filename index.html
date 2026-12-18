@@ -541,12 +541,61 @@
       gap: 10px;
     }
 
+    .embed-panel[data-flash="true"] {
+      border-color: #ffffff;
+    }
+
     .embed-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+    }
+
+    .embed-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .embed-mode {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .embed-mode[hidden] {
+      display: none;
+    }
+
+    button.mode-btn {
+      min-height: 36px;
+      padding: 6px 10px;
+      border: 0;
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+    }
+
+    button.mode-btn + button.mode-btn {
+      border-left: 1px solid var(--border-strong);
+    }
+
+    button.mode-btn[aria-pressed="true"] {
+      background: #ffffff;
+      color: #000000;
+      font-weight: 700;
+    }
+
+    button.mode-btn:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
     }
 
     .embed-title {
@@ -792,10 +841,16 @@
       </article>
     </section>
 
-    <section class="embed-panel" aria-label="Seçili kart gömme kodu">
+    <section class="embed-panel" id="embed-panel" aria-label="Seçili kart gömme kodu">
       <div class="embed-head">
         <span class="embed-title" id="embed-label">03 // Seçili Kart Gömme Kodu (Altın Kelebek)</span>
-        <button type="button" class="copy-btn" id="copy-btn">Kodu Kopyala</button>
+        <div class="embed-actions">
+          <div class="embed-mode" id="embed-mode-toggle" hidden role="group" aria-label="Gömme kodu biçimi">
+            <button type="button" class="mode-btn" data-mode="inline" aria-pressed="true">Tek Parça</button>
+            <button type="button" class="mode-btn" data-mode="path" aria-pressed="false">Kısa Kod</button>
+          </div>
+          <button type="button" class="copy-btn" id="copy-btn">Kodu Kopyala</button>
+        </div>
       </div>
       <pre class="code" id="embed-code"></pre>
       <p class="embed-note" id="embed-note"></p>
@@ -815,6 +870,7 @@
     const MAX_FILE_BYTES = 5 * 1024 * 1024;
     const MAX_IMAGE_DIM = 4096;
     const MAX_CUSTOM_CARDS = 12;
+    const EMBED_MAX_DIM = 256;
     const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
     const ALLOWED_EXT_RE = /\.(png|jpe?g|webp)$/i;
 
@@ -822,12 +878,33 @@
     const input = document.getElementById('qr-input');
     const fileInput = document.getElementById('file-input');
     const uploadStatus = document.getElementById('upload-status');
+    const embedPanel = document.getElementById('embed-panel');
     const embedCode = document.getElementById('embed-code');
     const embedLabel = document.getElementById('embed-label');
     const embedNote = document.getElementById('embed-note');
+    const embedModeToggle = document.getElementById('embed-mode-toggle');
     const copyBtn = document.getElementById('copy-btn');
 
     let selectedKey = '00-butterfly';
+    let customEmbedMode = 'inline';
+    let fullEmbedSnippet = '';
+    const customEmbedData = new Map();
+
+    function buildCompactDataUrl(img) {
+      const nw = img.naturalWidth || 1;
+      const nh = img.naturalHeight || 1;
+      const scale = Math.min(1, EMBED_MAX_DIM / Math.max(nw, nh));
+      const tw = Math.max(1, Math.round(nw * scale));
+      const th = Math.max(1, Math.round(nh * scale));
+      const c = document.createElement('canvas');
+      c.width = tw;
+      c.height = th;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, tw, th);
+      const webp = c.toDataURL('image/webp', 0.8);
+      if (webp.startsWith('data:image/webp')) return webp;
+      return c.toDataURL('image/png');
+    }
 
     function setUploadStatus(message, isError = false) {
       uploadStatus.textContent = message;
@@ -894,8 +971,11 @@
       const card = selectedKey ? document.querySelector(`.card[data-key="${selectedKey}"]`) : null;
       if (!card) {
         embedLabel.textContent = '03 // Seçili Kart Gömme Kodu (Yok)';
+        fullEmbedSnippet = '';
+        embedCode.dataset.fullCode = '';
         embedCode.textContent = 'Vitrinde kart yok — "Kendi Görselini Dene" ile yeni görsel ekleyebilirsin.';
         embedNote.textContent = '';
+        embedModeToggle.hidden = true;
         return;
       }
       const el = card.querySelector('ascii-qr');
@@ -905,21 +985,49 @@
       const isCustom = card.getAttribute('data-custom') === 'true';
       const asset = el ? el.getAttribute('data-asset') : null;
       const theme = el ? el.getAttribute('theme') : 'dark-gold';
-      const attrs = [];
+      embedModeToggle.hidden = !isCustom;
+      if (isCustom) {
+        embedModeToggle.querySelectorAll('.mode-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === customEmbedMode));
+        });
+      }
+
+      const fullAttrs = [];
+      const viewAttrs = [];
       if (asset) {
         if (isCustom) {
-          attrs.push(`src="./assets/${escapeAttr(asset)}"`);
-          embedNote.textContent = 'Not: Bu senin yüklediğin görsel — dosyayı kendi projene ekleyip src yolunu ona göre güncelle.';
+          const inlineUrl = customEmbedData.get(selectedKey);
+          if (customEmbedMode === 'inline' && inlineUrl) {
+            const kb = (inlineUrl.length / 1024).toFixed(1);
+            const previewSrc = inlineUrl.length > 64
+              ? `${inlineUrl.slice(0, 48)}... [~${kb} KB · Kopyala tam kodu alır]`
+              : inlineUrl;
+            fullAttrs.push(`src="${escapeAttr(inlineUrl)}"`);
+            viewAttrs.push(`src="${escapeAttr(previewSrc)}"`);
+            embedNote.textContent = `Görsel küçültülüp (~${kb} KB) kodun içine gömüldü — dosya eklemeden doğrudan yapıştırıp çalıştırabilirsin.`;
+          } else {
+            fullAttrs.push(`src="./assets/${escapeAttr(asset)}"`);
+            viewAttrs.push(`src="./assets/${escapeAttr(asset)}"`);
+            embedNote.textContent = 'Görseli kendi projenin ./assets/ klasörüne ekleyip src yolunu ona göre güncelle (AI sohbetine yapıştırmak için daha kısa).';
+          }
         } else {
-          attrs.push(`src="${PUBLIC_BASE_URL}/assets/${escapeAttr(asset)}"`);
+          fullAttrs.push(`src="${PUBLIC_BASE_URL}/assets/${escapeAttr(asset)}"`);
+          viewAttrs.push(`src="${PUBLIC_BASE_URL}/assets/${escapeAttr(asset)}"`);
           embedNote.textContent = 'Kopyalayıp doğrudan yapıştırabilirsin — motor ve görsel tam URL üzerinden yüklenir.';
         }
       } else {
         embedNote.textContent = 'Kopyalayıp doğrudan yapıştırabilirsin — ASCII art ve motor doğrudan ascii-qr.js içinden gelir.';
       }
-      if (theme) attrs.push(`theme="${escapeAttr(theme)}"`);
-      attrs.push(`value="${escapeAttr(val)}"`);
-      embedCode.textContent = `<script src="${PUBLIC_BASE_URL}/ascii-qr.js"><\/script>\n<ascii-qr ${attrs.join(' ')}></ascii-qr>`;
+      if (theme) {
+        fullAttrs.push(`theme="${escapeAttr(theme)}"`);
+        viewAttrs.push(`theme="${escapeAttr(theme)}"`);
+      }
+      fullAttrs.push(`value="${escapeAttr(val)}"`);
+      viewAttrs.push(`value="${escapeAttr(val)}"`);
+
+      fullEmbedSnippet = `<script src="${PUBLIC_BASE_URL}/ascii-qr.js"><\/script>\n<ascii-qr ${fullAttrs.join(' ')}></ascii-qr>`;
+      embedCode.dataset.fullCode = fullEmbedSnippet;
+      embedCode.textContent = `<script src="${PUBLIC_BASE_URL}/ascii-qr.js"><\/script>\n<ascii-qr ${viewAttrs.join(' ')}></ascii-qr>`;
     }
 
     function selectCard(key) {
@@ -934,6 +1042,7 @@
       const card = document.querySelector(`.card[data-key="${key}"]`);
       if (!card || card.getAttribute('data-showcase') === 'true') return;
       const wasSelected = selectedKey === key;
+      customEmbedData.delete(key);
       card.remove();
       if (wasSelected) {
         const nextCard = gallery.querySelector('.card');
@@ -945,6 +1054,9 @@
       const selectBtn = e.target.closest('.embed-select-btn');
       if (selectBtn) {
         selectCard(selectBtn.getAttribute('data-select'));
+        embedPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        embedPanel.setAttribute('data-flash', 'true');
+        setTimeout(() => embedPanel.removeAttribute('data-flash'), 650);
         return;
       }
       const removeBtn = e.target.closest('.remove-card-btn');
@@ -1056,6 +1168,8 @@
 
           article.append(top, stage, meta);
           gallery.prepend(article);
+          customEmbedData.set(key, buildCompactDataUrl(probe));
+          customEmbedMode = 'inline';
           observeCardPalette(article);
           selectCard(key);
           setUploadStatus(`${file.name.slice(0, 28)} eklendi (${probe.naturalWidth}×${probe.naturalHeight} px).`, false);
@@ -1066,14 +1180,37 @@
       reader.readAsDataURL(file);
     });
 
+    embedModeToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.mode-btn');
+      if (!btn) return;
+      customEmbedMode = btn.getAttribute('data-mode') === 'path' ? 'path' : 'inline';
+      syncEmbed();
+    });
+
     copyBtn.addEventListener('click', async () => {
+      const text = fullEmbedSnippet || embedCode.textContent;
+      if (!text) return;
+      let copied = false;
       try {
-        await navigator.clipboard.writeText(embedCode.textContent);
-        copyBtn.textContent = 'Kopyalandı';
-        setTimeout(() => { copyBtn.textContent = 'Kodu Kopyala'; }, 1400);
+        await navigator.clipboard.writeText(text);
+        copied = true;
       } catch {
-        copyBtn.textContent = 'Seçip Kopyala';
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          ta.remove();
+        } catch {
+          copied = false;
+        }
       }
+      copyBtn.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
+      setTimeout(() => { copyBtn.textContent = 'Kodu Kopyala'; }, 1400);
     });
 
     syncEmbed();
