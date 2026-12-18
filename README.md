@@ -11,7 +11,7 @@ Metin ASCII art veya görsel girdilerini (`PNG`, `JPG`, `WebP`), üzerine gelind
 - **Hız Korumalı Spring Fiziği:** `120 Hz` alt adımlı critically-damped spring fiziği sayesinde yarı yolda imleç çekilse bile momentum korunarak pürüzsüz geri dönüş sağlar; `prefers-reduced-motion` destekler.
 - **Metin ASCII & Görsel (`src`) Desteği:** Hem `<pre>` içi metin ASCII art'ları hem görselleri destekler; şeffaf PNG'ler ve fotoğraf/gradyan sahneler (edge-clamp) dahil otomatik kırpar.
 - **Otomatik Renk Paleti & Kontrast Kalibrasyonu (`theme="auto"`):** Yüklenen görselin zemin ve baskın rengini çıkarır, WCAG kontrastını koruyarak QR okunabilirliğini garanti eder.
-- **6 Sabit Vitrin Kartı & Özel Yükleme ([index.html](./index.html)):** Sabit vitrin kartlarının yanı sıra `Kendi Görselini Dene` ile eklenen görseller (`PNG`, `JPG`, `WEBP` · en fazla `5 MB` · maks. `4096×4096 px` · en fazla `12` özel kart) anında palet uyumlu test edilebilir, tek tıkla kaldırılabilir ve iki biçimde gömme kodu üretir: **Tek Parça** *(görsel maks. `256 px` WebP `data:` URI olarak kodun içine gömülür, dosya eklemeden doğrudan yapıştırılır)* veya **Kısa Kod** *(`./assets/<dosya>` yolu)*.
+- **9 Sabit Vitrin Kartı & Özel Yükleme ([index.html](./index.html)):** Sabit vitrin kartlarının yanı sıra `Kendi Görselini Dene` ile eklenen görseller (`PNG`, `JPG`, `WEBP` · en fazla `5 MB` · maks. `4096×4096 px` · en fazla `12` özel kart) anında palet uyumlu test edilebilir, tek tıkla kaldırılabilir ve iki biçimde gömme kodu üretir: **Tek Parça** *(görsel maks. `256 px` WebP `data:` URI olarak kodun içine gömülür, dosya eklemeden doğrudan yapıştırılır)* veya **Kısa Kod** *(`./assets/<dosya>` yolu)*.
 
 ## Hızlı Gömme (2 Satır)
 

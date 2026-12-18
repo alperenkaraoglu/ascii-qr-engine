@@ -121,12 +121,12 @@ try {
     errors.push(`pageerror: ${err.message}`);
   });
 
-  // Test A: HTTP 6-card showcase verification (vitrin)
+  // Test A: HTTP 9-card showcase verification (vitrin)
   await page.goto(`${baseUrl}/index.html`, { waitUntil: 'networkidle' });
   await page.waitForFunction(
     () => {
       const els = Array.from(document.querySelectorAll('ascii-qr'));
-      return els.length === 6 && els.every((el) => el.getAttribute('data-ready') === 'true' && el.getAttribute('data-state') === 'ascii');
+      return els.length === 9 && els.every((el) => el.getAttribute('data-ready') === 'true' && el.getAttribute('data-state') === 'ascii');
     },
     null,
     { timeout: 15000 }
@@ -134,11 +134,11 @@ try {
 
   const showcaseCards = await page.locator('#gallery .card[data-showcase="true"]').count();
   const initialRemoveBtns = await page.locator('#gallery .remove-card-btn').count();
-  assert.equal(showcaseCards, 6, `Expected 6 showcase cards, got ${showcaseCards}`);
+  assert.equal(showcaseCards, 9, `Expected 9 showcase cards, got ${showcaseCards}`);
   assert.equal(initialRemoveBtns, 0, `Showcase cards must not be removable, found ${initialRemoveBtns} remove buttons`);
 
   await page.screenshot({ path: path.join(shotsDir, '00-gallery-ascii.png'), fullPage: true });
-  console.log('PASS Test A0: All 6 showcase (vitrin) cards ready and non-removable.');
+  console.log('PASS Test A0: All 9 showcase (vitrin) cards ready and non-removable.');
 
   const CARDS = [
     { id: 'card-0', name: '00-butterfly', polarity: 'attemptBoth', midShot: false },
@@ -146,7 +146,10 @@ try {
     { id: 'card-2', name: '07-headphones-cat', polarity: 'attemptBoth', midShot: false },
     { id: 'card-3', name: '08-ascii-portrait', polarity: 'attemptBoth', midShot: false },
     { id: 'card-4', name: '10-sky-bird', polarity: 'attemptBoth', midShot: true },
-    { id: 'card-5', name: '11-ascii-lotus', polarity: 'attemptBoth', midShot: true }
+    { id: 'card-5', name: '11-ascii-lotus', polarity: 'attemptBoth', midShot: true },
+    { id: 'card-6', name: '12-neon-hands', polarity: 'attemptBoth', midShot: false },
+    { id: 'card-7', name: '13-pixel-supra', polarity: 'attemptBoth', midShot: false },
+    { id: 'card-8', name: '14-holo-banknote', polarity: 'attemptBoth', midShot: false }
   ];
 
   for (const card of CARDS) {
@@ -238,7 +241,7 @@ try {
 
   for (let i = 0; i < customCases.length; i++) {
     const tc = customCases[i];
-    const expectedCount = 6 + i + 1;
+    const expectedCount = 9 + i + 1;
     await page.setInputFiles('#file-input', tc.file);
     await page.waitForFunction(
       (cnt) => {
@@ -286,19 +289,19 @@ try {
   const totalWithCustom = await page.locator('#gallery .card').count();
   const totalRemoveBtns = await page.locator('#gallery .remove-card-btn').count();
   const showcaseRemoveBtns = await page.locator('#gallery .card[data-showcase="true"] .remove-card-btn').count();
-  assert.equal(totalWithCustom, 9, `Expected 9 cards (6 showcase + 3 custom), got ${totalWithCustom}`);
+  assert.equal(totalWithCustom, 12, `Expected 12 cards (9 showcase + 3 custom), got ${totalWithCustom}`);
   assert.equal(totalRemoveBtns, 3, `Expected 3 remove buttons (custom cards only), got ${totalRemoveBtns}`);
   assert.equal(showcaseRemoveBtns, 0, 'Expected 0 remove buttons inside showcase cards');
 
   await page.locator('#gallery .card[data-custom="true"]').first().locator('.remove-card-btn').click();
-  assert.equal(await page.locator('#gallery .card').count(), 8, 'Expected 8 cards after removing 1 custom card');
+  assert.equal(await page.locator('#gallery .card').count(), 11, 'Expected 11 cards after removing 1 custom card');
   assert.equal(await page.locator('#gallery .remove-card-btn').count(), 2, 'Expected 2 remove buttons left');
-  assert.equal(await page.locator('#gallery .card[data-showcase="true"]').count(), 6, 'Expected all 6 showcase cards intact');
+  assert.equal(await page.locator('#gallery .card[data-showcase="true"]').count(), 9, 'Expected all 9 showcase cards intact');
 
   // Verify programmatic removeCard guard cannot remove a showcase card
   await page.evaluate(() => removeCard('00-butterfly'));
-  assert.equal(await page.locator('#gallery .card[data-showcase="true"]').count(), 6, 'Showcase guard failed');
-  console.log('PASS Test E: Custom cards removable (9 -> 8), all 6 showcase cards protected.');
+  assert.equal(await page.locator('#gallery .card[data-showcase="true"]').count(), 9, 'Showcase guard failed');
+  console.log('PASS Test E: Custom cards removable (12 -> 11), all 9 showcase cards protected.');
 
   // Test C1: Live URL update -> verify on Sayı Lotusu (card-5)
   const newTarget = 'https://example.com/ascii-qr-gallery';
@@ -410,13 +413,13 @@ try {
   assert.equal(decodedEmbed, 'https://github.com/alperenkaraoglu', `Embed mismatch: got "${decodedEmbed}"`);
   console.log(`PASS Test C2: embed-example.html QR decoded -> ${decodedEmbed}`);
 
-  // Test B: Direct file:// double-click verification (6 showcase cards)
+  // Test B: Direct file:// double-click verification (9 showcase cards)
   const fileUrl = pathToFileURL(path.join(root, 'index.html')).href;
   await page.goto(fileUrl, { waitUntil: 'load' });
   await page.waitForFunction(
     () => {
       const els = Array.from(document.querySelectorAll('ascii-qr'));
-      return els.length === 6 && els.every((el) => el.getAttribute('data-ready') === 'true');
+      return els.length === 9 && els.every((el) => el.getAttribute('data-ready') === 'true');
     },
     null,
     { timeout: 15000 }
@@ -433,7 +436,7 @@ try {
   const fileQrBuf = await fileBirdCanvas.screenshot();
   const decodedFile = decodePngBuffer(fileQrBuf, 'attemptBoth');
   assert.equal(decodedFile, 'https://github.com/alperenkaraoglu', `file:// QR mismatch: got "${decodedFile}"`);
-  console.log('PASS Test B: file:// offline showcase verified (6 ready, 0 errors, QR decoded).');
+  console.log('PASS Test B: file:// offline showcase verified (9 ready, 0 errors, QR decoded).');
 
   assert.equal(errors.length, 0, `Browser errors observed:\n${errors.join('\n')}`);
   console.log('ALL TESTS PASSED (0 console/page errors).');

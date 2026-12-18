@@ -2451,29 +2451,96 @@ var qrcode = function() {
     return (hi + 0.05) / (lo + 0.05);
   }
 
-  function ensureContrast(fgRgb, bgRgb, minRatio = 5.5) {
+  function rgbToHsl(rgb) {
+    const r = rgb[0] / 255;
+    const g = rgb[1] / 255;
+    const b = rgb[2] / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) * 0.5;
+    const d = max - min;
+    if (d === 0) return [0, 0, l];
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    if (s <= 0) {
+      const v = Math.round(Math.max(0, Math.min(1, l)) * 255);
+      return [v, v, v];
+    }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hue2rgb = (t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 0.5) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    return [
+      Math.round(hue2rgb(h + 1 / 3) * 255),
+      Math.round(hue2rgb(h) * 255),
+      Math.round(hue2rgb(h - 1 / 3) * 255)
+    ];
+  }
+
+  function tintSurface(rgb, targetLightness, maxSat) {
+    const [h, s] = rgbToHsl(rgb);
+    return hslToRgb(h, Math.min(s, maxSat), targetLightness);
+  }
+
+  function ensureContrastKeepHue(fgRgb, bgRgb, minRatio = 5.2) {
     if (contrastRatio(fgRgb, bgRgb) >= minRatio) {
       return [fgRgb[0], fgRgb[1], fgRgb[2]];
     }
-    const target = relativeLuminance(bgRgb) > 0.5 ? [0, 0, 0] : [255, 255, 255];
-    let lo = 0;
-    let hi = 1;
-    let best = target;
+    const [h, s0, l0] = rgbToHsl(fgRgb);
+    const goDark = relativeLuminance(bgRgb) > 0.5;
+    const s = Math.min(1, Math.max(s0, s0 > 0.12 ? Math.min(0.88, s0 * 1.08) : s0));
+
+    let lo = goDark ? 0.04 : l0;
+    let hi = goDark ? l0 : 0.94;
+    let best = null;
     for (let i = 0; i < 16; i++) {
       const mid = (lo + hi) * 0.5;
-      const cand = [
-        Math.round(fgRgb[0] + (target[0] - fgRgb[0]) * mid),
-        Math.round(fgRgb[1] + (target[1] - fgRgb[1]) * mid),
-        Math.round(fgRgb[2] + (target[2] - fgRgb[2]) * mid)
-      ];
+      const cand = hslToRgb(h, s, mid);
       if (contrastRatio(cand, bgRgb) >= minRatio) {
         best = cand;
-        hi = mid;
+        if (goDark) lo = mid;
+        else hi = mid;
       } else {
-        lo = mid;
+        if (goDark) hi = mid;
+        else lo = mid;
       }
     }
-    return best;
+    if (best) return best;
+
+    const target = goDark ? [0, 0, 0] : [255, 255, 255];
+    let tLo = 0;
+    let tHi = 1;
+    let fallback = target;
+    const startRgb = hslToRgb(h, s, goDark ? 0.06 : 0.92);
+    for (let i = 0; i < 16; i++) {
+      const mid = (tLo + tHi) * 0.5;
+      const cand = [
+        Math.round(startRgb[0] + (target[0] - startRgb[0]) * mid),
+        Math.round(startRgb[1] + (target[1] - startRgb[1]) * mid),
+        Math.round(startRgb[2] + (target[2] - startRgb[2]) * mid)
+      ];
+      if (contrastRatio(cand, bgRgb) >= minRatio) {
+        fallback = cand;
+        tHi = mid;
+      } else {
+        tLo = mid;
+      }
+    }
+    return fallback;
   }
 
   function darkenForWhiteContrast(bgRgb, minRatio = 5.8) {
@@ -2524,7 +2591,7 @@ var qrcode = function() {
         const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
         const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
         const sat = maxC - minC;
-        if (sat >= 28) chromaticCount++;
+        if (sat >= 34) chromaticCount++;
 
         const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
         let entry = buckets.get(key);
@@ -2541,7 +2608,7 @@ var qrcode = function() {
 
     const bgLum = relativeLuminance(bgRgb);
     const achromaticFallback = bgLum > 0.5 ? [9, 9, 11] : [244, 244, 248];
-    if (totalFg === 0 || (chromaticCount / totalFg) < 0.08) {
+    if (totalFg === 0 || (chromaticCount / totalFg) < 0.06) {
       return achromaticFallback;
     }
 
@@ -2557,10 +2624,10 @@ var qrcode = function() {
       const maxC = Math.max(avg[0], avg[1], avg[2]);
       const minC = Math.min(avg[0], avg[1], avg[2]);
       const sat = maxC - minC;
-      if (sat < 28) return;
+      if (sat < 34) return;
 
       const cr = contrastRatio(avg, bgRgb);
-      const score = entry.count * (1 + sat / 96) * (0.5 + Math.min(cr, 8) / 8);
+      const score = entry.count * (1 + (sat / 72) * 1.4) * (0.6 + Math.min(cr, 7) / 7);
       if (score > bestScore) {
         bestScore = score;
         bestRgb = avg;
@@ -2568,7 +2635,132 @@ var qrcode = function() {
     });
 
     if (bestScore < 0) return achromaticFallback;
-    return ensureContrast(bestRgb, bgRgb, 5.5);
+    return ensureContrastKeepHue(bestRgb, bgRgb, 5.2);
+  }
+
+  function extractScenePalette(offData, W, detBg) {
+    const buckets = new Map();
+    const step = 2;
+    let total = 0;
+    let lumSum = 0;
+    let chromaticCount = 0;
+    let centerCount = 0;
+    let brightCenterCount = 0;
+    let darkChrCount = 0;
+    let darkChrR = 0;
+    let darkChrG = 0;
+    let darkChrB = 0;
+
+    const cMin = Math.floor(W * 0.2);
+    const cMax = Math.ceil(W * 0.8);
+
+    for (let py = 0; py < W; py += step) {
+      const rowOff = py * W * 4;
+      const inCenterY = py >= cMin && py <= cMax;
+      for (let px = 0; px < W; px += step) {
+        const idx = rowOff + px * 4;
+        const r = offData[idx];
+        const g = offData[idx + 1];
+        const b = offData[idx + 2];
+        total++;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        lumSum += lum;
+
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        const sat = maxC - minC;
+
+        if (inCenterY && px >= cMin && px <= cMax) {
+          centerCount++;
+          if (lum > 0.78 && sat < 36) brightCenterCount++;
+        }
+
+        if (sat >= 30) {
+          chromaticCount++;
+          if (lum < 0.42) {
+            darkChrCount++;
+            darkChrR += r;
+            darkChrG += g;
+            darkChrB += b;
+          }
+          const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+          let entry = buckets.get(key);
+          if (!entry) {
+            entry = { count: 0, sumR: 0, sumG: 0, sumB: 0 };
+            buckets.set(key, entry);
+          }
+          entry.count++;
+          entry.sumR += r;
+          entry.sumG += g;
+          entry.sumB += b;
+        }
+      }
+    }
+
+    const avgLum = total > 0 ? lumSum / total : 0;
+    const chromaticRatio = total > 0 ? chromaticCount / total : 0;
+    const brightCenterRatio = centerCount > 0 ? brightCenterCount / centerCount : 0;
+    const detSat = Math.max(detBg[0], detBg[1], detBg[2]) - Math.min(detBg[0], detBg[1], detBg[2]);
+    const detLum = relativeLuminance(detBg);
+
+    if (chromaticRatio < 0.06 || buckets.size === 0) {
+      if (avgLum > 0.55) {
+        return { qrBg: [248, 248, 250], qrFg: [9, 9, 11] };
+      }
+      return { qrBg: [14, 14, 17], qrFg: [244, 244, 248] };
+    }
+
+    let bestScore = -1;
+    let bestChromatic = detBg;
+    buckets.forEach((entry) => {
+      const avg = [
+        Math.round(entry.sumR / entry.count),
+        Math.round(entry.sumG / entry.count),
+        Math.round(entry.sumB / entry.count)
+      ];
+      const maxC = Math.max(avg[0], avg[1], avg[2]);
+      const minC = Math.min(avg[0], avg[1], avg[2]);
+      const sat = maxC - minC;
+      const lum = (0.299 * avg[0] + 0.587 * avg[1] + 0.114 * avg[2]) / 255;
+      const midBoost = 1 - Math.abs(lum - 0.52) * 0.7;
+      const score = entry.count * (1 + (sat / 64) * 1.6) * Math.max(0.35, midBoost);
+      if (score > bestScore) {
+        bestScore = score;
+        bestChromatic = avg;
+      }
+    });
+
+    // Case A: Bright white subject on a chromatic backdrop (e.g. white ASCII bird on blue sky)
+    if (detSat >= 28 && brightCenterRatio >= 0.14 && detLum < 0.55) {
+      const qrBg = darkenForWhiteContrast(detBg, 6.2);
+      return { qrBg, qrFg: [255, 255, 255] };
+    }
+
+    // Case B: Light/pastel colorful scene
+    if (avgLum > 0.62 && detLum > 0.52) {
+      const bgSeed = detSat >= 18 ? detBg : bestChromatic;
+      const qrBg = tintSurface(bgSeed, 0.95, 0.30);
+      const qrFg = ensureContrastKeepHue(bestChromatic, qrBg, 5.2);
+      return { qrBg, qrFg };
+    }
+
+    // Case C: Dark or rich mid-tone colorful scene (sunset, neon, colorful art, portraits)
+    let bgSeed = bestChromatic;
+    if (detSat >= 24) {
+      bgSeed = detBg;
+    } else if (darkChrCount > 0) {
+      bgSeed = [
+        Math.round(darkChrR / darkChrCount),
+        Math.round(darkChrG / darkChrCount),
+        Math.round(darkChrB / darkChrCount)
+      ];
+    }
+    let qrBg = tintSurface(bgSeed, 0.10, 0.52);
+    if (relativeLuminance(qrBg) > 0.045) {
+      qrBg = tintSurface(bgSeed, 0.08, 0.48);
+    }
+    const qrFg = ensureContrastKeepHue(bestChromatic, qrBg, 5.4);
+    return { qrBg, qrFg };
   }
 
   function buildQrMatrix(text) {
@@ -3059,17 +3251,7 @@ var qrcode = function() {
         }
 
         const offData = octx.getImageData(0, 0, W, W).data;
-        const detLum = relativeLuminance(detBg);
-        let qrBg = detBg.slice();
-        let qrFg;
-
-        if (detLum > 0.04 && detLum < 0.65 && contrastRatio([255, 255, 255], detBg) < 11.5) {
-          qrBg = darkenForWhiteContrast(detBg, 11.5);
-          qrFg = [255, 255, 255];
-        } else {
-          const dom = detectDominantFg(offData, W, W, qrBg);
-          qrFg = ensureContrast(dom, qrBg, 8.0);
-        }
+        const { qrBg, qrFg } = extractScenePalette(offData, W, detBg);
 
         if (autoTheme) {
           this._applyThemeColors(relativeLuminance(qrBg) > 0.5 ? 'light' : 'dark-mono', detBg, qrFg, qrBg);
@@ -3114,11 +3296,17 @@ var qrcode = function() {
         return pixels;
       }
 
-      const dominantFg = detectDominantFg(pData, sw, sh, detBg);
-      const isLight = relativeLuminance(detBg) > 0.5;
+      const bgLum = relativeLuminance(detBg);
+      let qrBgFlat = detBg.slice();
+      let dominantFg = detectDominantFg(pData, sw, sh, qrBgFlat);
+      if (bgLum > 0.06 && bgLum < 0.60 && contrastRatio(dominantFg, qrBgFlat) < 5.0) {
+        qrBgFlat = bgLum < 0.32 ? tintSurface(detBg, 0.11, 0.60) : tintSurface(detBg, 0.94, 0.32);
+        dominantFg = ensureContrastKeepHue(dominantFg, qrBgFlat, 5.2);
+      }
+      const isLight = relativeLuminance(qrBgFlat) > 0.5;
 
       if (autoTheme) {
-        this._applyThemeColors(isLight ? 'light' : 'dark-mono', detBg, dominantFg, detBg);
+        this._applyThemeColors(isLight ? 'light' : 'dark-mono', detBg, dominantFg, qrBgFlat);
       } else {
         this._applyThemeColors(themeAttr, null, null, null);
       }
