@@ -1,0 +1,29 @@
+{
+  "name": "ascii-qr-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Interactive ASCII art and image to scannable QR code Web Component with physics-based pixel migration and automatic color palette.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alperenkaraoglu/ascii-qr-engine.git"
+  },
+  "keywords": [
+    "ascii-art",
+    "qr-code",
+    "web-component",
+    "canvas",
+    "spring-physics",
+    "interactive"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/verify-qr.mjs"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "playwright": "^1.52.0",
+    "pngjs": "^7.0.0",
+    "qrcode-generator": "^1.4.4"
+  }
+}

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII QR Engine — Çoklu Görsel Galerisi</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050505;
+      --surface: #11100d;
+      --surface-2: #1c1a14;
+      --border: rgba(244, 203, 90, 0.16);
+      --text: #faf6ea;
+      --text-2: rgba(245, 240, 224, 0.72);
+      --gold: #f4cb5a;
+      --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(900px 480px at 50% 0%, rgba(244, 203, 90, 0.06), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      padding: 28px 20px 44px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--text-2);
+    }
+
+    .toolbar {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 680px) {
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-2);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(244, 203, 90, 0.2);
+      background: #080705;
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(244, 203, 90, 0.22);
+    }
+
+    .upload-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(244, 203, 90, 0.3);
+      background: var(--surface-2);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s var(--ease), transform 0.15s var(--ease);
+    }
+
+    .upload-btn:hover {
+      background: #28241b;
+    }
+
+    .upload-btn:active {
+      transform: scale(0.98);
+    }
+
+    .upload-btn input {
+      display: none;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.25s var(--ease);
+    }
+
+    .card[data-selected="true"] {
+      border-color: var(--card-accent, rgba(244, 203, 90, 0.55));
+    }
+
+    .card-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 4px 0;
+    }
+
+    .card-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .palette-dots {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .swatch + .swatch {
+      margin-left: -3px;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-tag {
+      font-size: 11px;
+      color: var(--text-2);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #080705;
+      border: 1px solid rgba(244, 203, 90, 0.14);
+    }
+
+    .card-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .embed-select-btn {
+      background: none;
+      border: 0;
+      padding: 2px 0;
+      color: var(--gold);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .embed-select-btn:hover {
+      text-decoration: underline;
+    }
+
+    .remove-card-btn {
+      background: none;
+      border: 0;
+      padding: 2px 0;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.2s var(--ease);
+    }
+
+    .remove-card-btn:hover,
+    .remove-card-btn:focus-visible {
+      color: #ff6b6b;
+      outline: none;
+      text-decoration: underline;
+    }
+
+    .embed-panel {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .embed-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .embed-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+
+    button.copy-btn {
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(244, 203, 90, 0.24);
+      background: var(--surface-2);
+      color: var(--gold);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button.copy-btn:hover {
+      background: #28241b;
+    }
+
+    pre.code {
+      margin: 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: #080705;
+      border: 1px solid rgba(244, 203, 90, 0.12);
+      color: var(--gold);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ASCII QR Engine</h1>
+        <p class="subtitle">Metin ve görsellerden fiziksel piksellerle QR koda dönüşen gömülebilir bileşen galerisi</p>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Genel ayarlar">
+      <div>
+        <label class="field-label" for="qr-input">Tüm Kartlar İçin QR Hedef URL veya Metin</label>
+        <input id="qr-input" type="text" value="https://github.com/alperenkaraoglu" autocomplete="off" spellcheck="false" />
+      </div>
+      <label class="upload-btn">
+        Kendi Görselini Dene
+        <input id="file-input" type="file" accept="image/*" />
+      </label>
+    </section>
+
+    <section class="gallery" id="gallery" aria-label="Vitrin ve Görsel QR Kartları">
+      <article class="card" data-key="00-butterfly" data-showcase="true" data-selected="true">
+        <ascii-qr id="card-0" data-key="00-butterfly" theme="dark-gold" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">Altın Kelebek</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="00-butterfly">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-key="01-question" data-showcase="true">
+        <ascii-qr id="card-1" data-key="01-question" data-asset="06-question.png" theme="auto" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">Piksel ?</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="01-question">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-key="02-cat" data-showcase="true">
+        <ascii-qr id="card-2" data-key="02-cat" data-asset="07-headphones-cat.jpg" theme="auto" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">Kulaklıklı Kedi</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="02-cat">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-key="03-portrait" data-showcase="true">
+        <ascii-qr id="card-3" data-key="03-portrait" data-asset="08-ascii-portrait.jpg" theme="auto" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">ASCII Portre</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="03-portrait">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-key="04-sky-bird" data-showcase="true">
+        <ascii-qr id="card-4" data-key="04-sky-bird" data-asset="10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">Gökyüzü Kuşu</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="04-sky-bird">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-key="05-lotus" data-showcase="true">
+        <ascii-qr id="card-5" data-key="05-lotus" data-asset="11-ascii-lotus.jpg" theme="auto" value="https://github.com/alperenkaraoglu" size="260"></ascii-qr>
+        <div class="card-meta">
+          <span class="card-title">Sayı Lotusu</span>
+          <div class="card-actions">
+            <button type="button" class="embed-select-btn" data-select="05-lotus">Gömme Kodu</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="embed-panel" aria-label="Seçili kart gömme kodu">
+      <div class="embed-head">
+        <span class="embed-title" id="embed-label">Seçili Kart Gömme Kodu (Altın Kelebek)</span>
+        <button type="button" class="copy-btn" id="copy-btn">Kodu Kopyala</button>
+      </div>
+      <pre class="code" id="embed-code"></pre>
+    </section>
+  </div>
+
+  <script src="./assets-inline.js"></script>
+  <script src="./ascii-qr.js"></script>
+  <script>
+    const gallery = document.getElementById('gallery');
+    const input = document.getElementById('qr-input');
+    const fileInput = document.getElementById('file-input');
+    const embedCode = document.getElementById('embed-code');
+    const embedLabel = document.getElementById('embed-label');
+    const copyBtn = document.getElementById('copy-btn');
+
+    let selectedKey = '00-butterfly';
+
+    function escapeAttr(str) {
+      return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function updateCardPaletteUI(card) {
+      const el = card.querySelector('ascii-qr');
+      if (!el) return;
+      const bg = el.getAttribute('data-detected-bg');
+      const fg = el.getAttribute('data-detected-fg');
+      if (!bg || !fg) return;
+
+      card.style.setProperty('--card-accent', fg);
+      let dots = card.querySelector('.palette-dots');
+      if (!dots) {
+        const meta = card.querySelector('.card-meta');
+        const titleEl = card.querySelector('.card-title');
+        if (meta && titleEl) {
+          const wrap = document.createElement('span');
+          wrap.className = 'card-title-wrap';
+          dots = document.createElement('span');
+          dots.className = 'palette-dots';
+          dots.innerHTML = '<span class="swatch sw-bg"></span><span class="swatch sw-fg"></span>';
+          titleEl.replaceWith(wrap);
+          wrap.append(dots, titleEl);
+        }
+      }
+      if (dots) {
+        dots.querySelector('.sw-bg').style.backgroundColor = bg;
+        dots.querySelector('.sw-fg').style.backgroundColor = fg;
+        dots.title = `Palet: ${bg} / ${fg}`;
+      }
+    }
+
+    function observeCardPalette(card) {
+      const el = card.querySelector('ascii-qr');
+      if (!el) return;
+      updateCardPaletteUI(card);
+      const obs = new MutationObserver(() => updateCardPaletteUI(card));
+      obs.observe(el, { attributes: true, attributeFilter: ['data-ready', 'data-detected-bg', 'data-detected-fg'] });
+    }
+
+    document.querySelectorAll('.card').forEach(observeCardPalette);
+
+    // Bind inline data URIs (for file:// support) or ./assets/ path
+    document.querySelectorAll('ascii-qr[data-asset]').forEach((el) => {
+      const name = el.getAttribute('data-asset');
+      const inlineMap = window.ASCII_QR_ASSETS || null;
+      const src = inlineMap && inlineMap[name] ? inlineMap[name] : `./assets/${name}`;
+      el.setAttribute('src', src);
+    });
+
+    function syncEmbed() {
+      const val = input.value.trim() || 'https://github.com/alperenkaraoglu';
+      const card = selectedKey ? document.querySelector(`.card[data-key="${selectedKey}"]`) : null;
+      if (!card) {
+        embedLabel.textContent = 'Seçili Kart Gömme Kodu (Yok)';
+        embedCode.textContent = 'Vitrinde kart yok — "Kendi Görselini Dene" ile yeni görsel ekleyebilirsin.';
+        return;
+      }
+      const el = card.querySelector('ascii-qr');
+      const title = card.querySelector('.card-title')?.textContent || 'ASCII QR';
+      embedLabel.textContent = `Seçili Kart Gömme Kodu (${title})`;
+
+      const asset = el ? el.getAttribute('data-asset') : null;
+      const theme = el ? el.getAttribute('theme') : 'dark-gold';
+      const attrs = [];
+      if (asset) attrs.push(`src="./assets/${escapeAttr(asset)}"`);
+      if (theme) attrs.push(`theme="${escapeAttr(theme)}"`);
+      attrs.push(`value="${escapeAttr(val)}"`);
+      embedCode.textContent = `<script src="./ascii-qr.js"><\/script>\n<ascii-qr ${attrs.join(' ')}></ascii-qr>`;
+    }
+
+    function selectCard(key) {
+      selectedKey = key;
+      document.querySelectorAll('.card').forEach((c) => {
+        c.setAttribute('data-selected', String(key !== null && c.getAttribute('data-key') === key));
+      });
+      syncEmbed();
+    }
+
+    function removeCard(key) {
+      const card = document.querySelector(`.card[data-key="${key}"]`);
+      if (!card || card.getAttribute('data-showcase') === 'true') return;
+      const wasSelected = selectedKey === key;
+      card.remove();
+      if (wasSelected) {
+        const nextCard = gallery.querySelector('.card');
+        selectCard(nextCard ? nextCard.getAttribute('data-key') : null);
+      }
+    }
+
+    gallery.addEventListener('click', (e) => {
+      const selectBtn = e.target.closest('.embed-select-btn');
+      if (selectBtn) {
+        selectCard(selectBtn.getAttribute('data-select'));
+        return;
+      }
+      const removeBtn = e.target.closest('.remove-card-btn');
+      if (removeBtn) {
+        removeCard(removeBtn.getAttribute('data-remove'));
+      }
+    });
+
+    input.addEventListener('input', () => {
+      const val = input.value.trim() || 'https://github.com/alperenkaraoglu';
+      document.querySelectorAll('ascii-qr').forEach((el) => {
+        el.setAttribute('value', val);
+      });
+      syncEmbed();
+    });
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const key = `custom-${Date.now()}`;
+        const val = input.value.trim() || 'https://github.com/alperenkaraoglu';
+        const article = document.createElement('article');
+        article.className = 'card';
+        article.setAttribute('data-key', key);
+        article.setAttribute('data-custom', 'true');
+
+        const el = document.createElement('ascii-qr');
+        el.setAttribute('data-key', key);
+        el.setAttribute('data-asset', file.name);
+        el.setAttribute('theme', 'auto');
+        el.setAttribute('value', val);
+        el.setAttribute('size', '260');
+        el.setAttribute('src', String(reader.result));
+
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        const title = document.createElement('span');
+        title.className = 'card-title';
+        title.textContent = file.name.slice(0, 22);
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'embed-select-btn';
+        btn.setAttribute('data-select', key);
+        btn.textContent = 'Gömme Kodu';
+        const remBtn = document.createElement('button');
+        remBtn.type = 'button';
+        remBtn.className = 'remove-card-btn';
+        remBtn.setAttribute('data-remove', key);
+        remBtn.setAttribute('aria-label', `${file.name} kartını kaldır`);
+        remBtn.textContent = 'Kaldır';
+        actions.append(btn, remBtn);
+        meta.append(title, actions);
+
+        article.append(el, meta);
+        gallery.prepend(article);
+        observeCardPalette(article);
+        selectCard(key);
+        fileInput.value = '';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(embedCode.textContent);
+        copyBtn.textContent = 'Kopyalandı';
+        setTimeout(() => { copyBtn.textContent = 'Kodu Kopyala'; }, 1400);
+      } catch {
+        copyBtn.textContent = 'Seçip Kopyala';
+      }
+    });
+
+    syncEmbed();
+  </script>
+</body>
+</html>
