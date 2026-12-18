@@ -343,6 +343,20 @@
       pointer-events: none;
     }
 
+    .upload-status {
+      margin: 8px 0 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-3);
+      min-height: 16px;
+    }
+
+    .upload-status[data-error="true"] {
+      color: #ffffff;
+      border-left: 2px solid #ffffff;
+      padding-left: 8px;
+    }
+
     /* Gallery 3x2 grid */
     .gallery {
       display: grid;
@@ -581,6 +595,13 @@
       word-break: break-all;
     }
 
+    .embed-note {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-3);
+    }
+
     /* Footer */
     footer.closing {
       border: 1px solid var(--border);
@@ -654,9 +675,10 @@
         </div>
         <label class="upload-btn" tabindex="0">
           Kendi Görselini Dene
-          <input id="file-input" type="file" accept="image/*" />
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" />
         </label>
       </div>
+      <p class="upload-status" id="upload-status" role="status" aria-live="polite">PNG, JPG veya WEBP · en fazla 5 MB · maks. 4096×4096 px · maks. 12 özel kart</p>
     </section>
 
     <div class="section-head">
@@ -776,6 +798,7 @@
         <button type="button" class="copy-btn" id="copy-btn">Kodu Kopyala</button>
       </div>
       <pre class="code" id="embed-code"></pre>
+      <p class="embed-note" id="embed-note"></p>
     </section>
 
     <footer class="closing">
@@ -788,14 +811,40 @@
   <script src="./assets-inline.js"></script>
   <script src="./ascii-qr.js"></script>
   <script>
+    const PUBLIC_BASE_URL = 'https://alperenk.com/ascii-qr-engine';
+    const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const MAX_IMAGE_DIM = 4096;
+    const MAX_CUSTOM_CARDS = 12;
+    const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    const ALLOWED_EXT_RE = /\.(png|jpe?g|webp)$/i;
+
     const gallery = document.getElementById('gallery');
     const input = document.getElementById('qr-input');
     const fileInput = document.getElementById('file-input');
+    const uploadStatus = document.getElementById('upload-status');
     const embedCode = document.getElementById('embed-code');
     const embedLabel = document.getElementById('embed-label');
+    const embedNote = document.getElementById('embed-note');
     const copyBtn = document.getElementById('copy-btn');
 
     let selectedKey = '00-butterfly';
+
+    function setUploadStatus(message, isError = false) {
+      uploadStatus.textContent = message;
+      uploadStatus.setAttribute('data-error', isError ? 'true' : 'false');
+    }
+
+    function hasValidImageMagic(bytes) {
+      if (bytes.length < 12) return false;
+      const isPng =
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+        bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+      const isJpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const isWebp =
+        bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+      return isPng || isJpg || isWebp;
+    }
 
     function escapeAttr(str) {
       return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -846,19 +895,31 @@
       if (!card) {
         embedLabel.textContent = '03 // Seçili Kart Gömme Kodu (Yok)';
         embedCode.textContent = 'Vitrinde kart yok — "Kendi Görselini Dene" ile yeni görsel ekleyebilirsin.';
+        embedNote.textContent = '';
         return;
       }
       const el = card.querySelector('ascii-qr');
       const title = card.querySelector('.card-title')?.textContent || 'ASCII QR';
       embedLabel.textContent = `03 // Seçili Kart Gömme Kodu (${title})`;
 
+      const isCustom = card.getAttribute('data-custom') === 'true';
       const asset = el ? el.getAttribute('data-asset') : null;
       const theme = el ? el.getAttribute('theme') : 'dark-gold';
       const attrs = [];
-      if (asset) attrs.push(`src="./assets/${escapeAttr(asset)}"`);
+      if (asset) {
+        if (isCustom) {
+          attrs.push(`src="./assets/${escapeAttr(asset)}"`);
+          embedNote.textContent = 'Not: Bu senin yüklediğin görsel — dosyayı kendi projene ekleyip src yolunu ona göre güncelle.';
+        } else {
+          attrs.push(`src="${PUBLIC_BASE_URL}/assets/${escapeAttr(asset)}"`);
+          embedNote.textContent = 'Kopyalayıp doğrudan yapıştırabilirsin — motor ve görsel tam URL üzerinden yüklenir.';
+        }
+      } else {
+        embedNote.textContent = 'Kopyalayıp doğrudan yapıştırabilirsin — ASCII art ve motor doğrudan ascii-qr.js içinden gelir.';
+      }
       if (theme) attrs.push(`theme="${escapeAttr(theme)}"`);
       attrs.push(`value="${escapeAttr(val)}"`);
-      embedCode.textContent = `<script src="./ascii-qr.js"><\/script>\n<ascii-qr ${attrs.join(' ')}></ascii-qr>`;
+      embedCode.textContent = `<script src="${PUBLIC_BASE_URL}/ascii-qr.js"><\/script>\n<ascii-qr ${attrs.join(' ')}></ascii-qr>`;
     }
 
     function selectCard(key) {
@@ -900,63 +961,107 @@
       syncEmbed();
     });
 
-    fileInput.addEventListener('change', () => {
+    fileInput.addEventListener('change', async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const key = `custom-${Date.now()}`;
-        const val = input.value.trim() || 'https://github.com/alperenkaraoglu';
-        const article = document.createElement('article');
-        article.className = 'card';
-        article.setAttribute('data-key', key);
-        article.setAttribute('data-custom', 'true');
 
-        const top = document.createElement('div');
-        top.className = 'card-top';
-        const topLabel = document.createElement('span');
-        topLabel.textContent = 'ÖZEL · AUTO';
-        const pSlot = document.createElement('span');
-        pSlot.className = 'palette-slot';
-        top.append(topLabel, pSlot);
-
-        const stage = document.createElement('div');
-        stage.className = 'card-stage';
-        const el = document.createElement('ascii-qr');
-        el.setAttribute('data-key', key);
-        el.setAttribute('data-asset', file.name);
-        el.setAttribute('theme', 'auto');
-        el.setAttribute('value', val);
-        el.setAttribute('size', '260');
-        el.setAttribute('src', String(reader.result));
-        stage.appendChild(el);
-
-        const meta = document.createElement('div');
-        meta.className = 'card-meta';
-        const title = document.createElement('span');
-        title.className = 'card-title';
-        title.textContent = file.name.slice(0, 22);
-        const actions = document.createElement('div');
-        actions.className = 'card-actions';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'embed-select-btn';
-        btn.setAttribute('data-select', key);
-        btn.textContent = 'Gömme Kodu ↗';
-        const remBtn = document.createElement('button');
-        remBtn.type = 'button';
-        remBtn.className = 'remove-card-btn';
-        remBtn.setAttribute('data-remove', key);
-        remBtn.setAttribute('aria-label', `${file.name} kartını kaldır`);
-        remBtn.textContent = 'Kaldır';
-        actions.append(btn, remBtn);
-        meta.append(title, actions);
-
-        article.append(top, stage, meta);
-        gallery.prepend(article);
-        observeCardPalette(article);
-        selectCard(key);
+      const reject = (msg) => {
+        setUploadStatus(msg, true);
         fileInput.value = '';
+      };
+
+      const customCount = gallery.querySelectorAll('.card[data-custom="true"]').length;
+      if (customCount >= MAX_CUSTOM_CARDS) {
+        return reject('En fazla 12 özel görsel ekleyebilirsin. Yeni eklemek için önce birini kaldır.');
+      }
+      if (file.size === 0 || file.size > MAX_FILE_BYTES) {
+        return reject('Dosya boyutu en fazla 5 MB olabilir.');
+      }
+      const typeValid = file.type ? ALLOWED_TYPES.has(file.type) : ALLOWED_EXT_RE.test(file.name);
+      if (!typeValid) {
+        return reject('Yalnızca PNG, JPG veya WEBP dosyaları desteklenir (SVG/GIF/HEIC kapalı).');
+      }
+
+      try {
+        const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+        if (!hasValidImageMagic(head)) {
+          return reject('Geçersiz veya bozuk görsel dosyası (yalnızca gerçek PNG, JPG veya WEBP).');
+        }
+      } catch {
+        return reject('Dosya okunamadı. Lütfen başka bir dosya dene.');
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject('Dosya okunamadı. Lütfen başka bir dosya dene.');
+      reader.onload = () => {
+        const dataUrl = String(reader.result);
+        const probe = new Image();
+        probe.onerror = () => reject('Görsel çözümlenemedi. Lütfen başka bir dosya dene.');
+        probe.onload = () => {
+          if (
+            probe.naturalWidth === 0 ||
+            probe.naturalHeight === 0 ||
+            probe.naturalWidth > MAX_IMAGE_DIM ||
+            probe.naturalHeight > MAX_IMAGE_DIM
+          ) {
+            return reject('Görsel çözünürlüğü en fazla 4096×4096 px olabilir.');
+          }
+
+          const key = `custom-${Date.now()}`;
+          const val = input.value.trim() || 'https://github.com/alperenkaraoglu';
+          const article = document.createElement('article');
+          article.className = 'card';
+          article.setAttribute('data-key', key);
+          article.setAttribute('data-custom', 'true');
+
+          const top = document.createElement('div');
+          top.className = 'card-top';
+          const topLabel = document.createElement('span');
+          topLabel.textContent = 'ÖZEL · AUTO';
+          const pSlot = document.createElement('span');
+          pSlot.className = 'palette-slot';
+          top.append(topLabel, pSlot);
+
+          const stage = document.createElement('div');
+          stage.className = 'card-stage';
+          const el = document.createElement('ascii-qr');
+          el.setAttribute('data-key', key);
+          el.setAttribute('data-asset', file.name);
+          el.setAttribute('theme', 'auto');
+          el.setAttribute('value', val);
+          el.setAttribute('size', '260');
+          el.setAttribute('src', dataUrl);
+          stage.appendChild(el);
+
+          const meta = document.createElement('div');
+          meta.className = 'card-meta';
+          const title = document.createElement('span');
+          title.className = 'card-title';
+          title.textContent = file.name.slice(0, 22);
+          const actions = document.createElement('div');
+          actions.className = 'card-actions';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'embed-select-btn';
+          btn.setAttribute('data-select', key);
+          btn.textContent = 'Gömme Kodu ↗';
+          const remBtn = document.createElement('button');
+          remBtn.type = 'button';
+          remBtn.className = 'remove-card-btn';
+          remBtn.setAttribute('data-remove', key);
+          remBtn.setAttribute('aria-label', `${file.name} kartını kaldır`);
+          remBtn.textContent = 'Kaldır';
+          actions.append(btn, remBtn);
+          meta.append(title, actions);
+
+          article.append(top, stage, meta);
+          gallery.prepend(article);
+          observeCardPalette(article);
+          selectCard(key);
+          setUploadStatus(`${file.name.slice(0, 28)} eklendi (${probe.naturalWidth}×${probe.naturalHeight} px).`, false);
+          fileInput.value = '';
+        };
+        probe.src = dataUrl;
       };
       reader.readAsDataURL(file);
     });

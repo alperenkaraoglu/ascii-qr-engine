@@ -11,14 +11,14 @@ Metin ASCII art veya görsel girdilerini (`PNG`, `JPG`, `WebP`), üzerine gelind
 - **Hız Korumalı Spring Fiziği:** `120 Hz` alt adımlı critically-damped spring fiziği sayesinde yarı yolda imleç çekilse bile momentum korunarak pürüzsüz geri dönüş sağlar; `prefers-reduced-motion` destekler.
 - **Metin ASCII & Görsel (`src`) Desteği:** Hem `<pre>` içi metin ASCII art'ları hem görselleri destekler; şeffaf PNG'ler ve fotoğraf/gradyan sahneler (edge-clamp) dahil otomatik kırpar.
 - **Otomatik Renk Paleti & Kontrast Kalibrasyonu (`theme="auto"`):** Yüklenen görselin zemin ve baskın rengini çıkarır, WCAG kontrastını koruyarak QR okunabilirliğini garanti eder.
-- **6 Sabit Vitrin Kartı & Özel Yükleme ([index.html](./index.html)):** Sabit vitrin kartlarının yanı sıra `Kendi Görselini Dene` ile eklenen görseller anında palet uyumlu test edilebilir ve tek tıkla kaldırılabilir.
+- **6 Sabit Vitrin Kartı & Özel Yükleme ([index.html](./index.html)):** Sabit vitrin kartlarının yanı sıra `Kendi Görselini Dene` ile eklenen görseller (`PNG`, `JPG`, `WEBP` · en fazla `5 MB` · maks. `4096×4096 px` · en fazla `12` özel kart) anında palet uyumlu test edilebilir ve tek tıkla kaldırılabilir.
 
 ## Hızlı Gömme (2 Satır)
 
-`ascii-qr.js` dosyasını sitene kopyalayıp şu iki satırı eklemen yeterlidir:
+Hiçbir dosya indirmeden şu iki satırı sitene yapıştırman yeterlidir:
 
 ```html
-<script src="./ascii-qr.js"></script>
+<script src="https://alperenk.com/ascii-qr-engine/ascii-qr.js"></script>
 <ascii-qr value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
 
@@ -26,9 +26,11 @@ Metin ASCII art veya görsel girdilerini (`PNG`, `JPG`, `WebP`), üzerine gelind
 
 ```html
 <!-- Görsel + otomatik zemin/renk paleti -->
-<script src="./ascii-qr.js"></script>
-<ascii-qr src="./assets/10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu"></ascii-qr>
+<script src="https://alperenk.com/ascii-qr-engine/ascii-qr.js"></script>
+<ascii-qr src="https://alperenk.com/ascii-qr-engine/assets/10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
+
+Kendi sunucunda barındırmak istersen `ascii-qr.js` dosyasını indirip `<script src="./ascii-qr.js"></script>` biçiminde yerel yoldan da çağırabilirsin.
 
 ```html
 <!-- Özel metin ASCII art -->

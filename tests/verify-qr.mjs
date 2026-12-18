@@ -322,6 +322,48 @@ try {
   assert.equal(decodedUpdated, newTarget, `Live update mismatch: got "${decodedUpdated}"`);
   console.log(`PASS Test C1: Live target update QR decoded on card-5 -> ${decodedUpdated}`);
 
+  // Test F: Full-URL embed snippets + upload guardrails (fake PNG, SVG, >5MB)
+  await page.locator('.embed-select-btn[data-select="01-question"]').click();
+  const showcaseEmbed = await page.locator('#embed-code').textContent();
+  const showcaseNote = (await page.locator('#embed-note').textContent()) || '';
+  assert.ok(showcaseEmbed.includes('https://alperenk.com/ascii-qr-engine/ascii-qr.js'), `Missing full script URL: ${showcaseEmbed}`);
+  assert.ok(showcaseEmbed.includes('https://alperenk.com/ascii-qr-engine/assets/06-question.png'), `Missing full asset URL: ${showcaseEmbed}`);
+  assert.ok(showcaseNote.trim().length > 0, 'Expected non-empty #embed-note for showcase card');
+
+  const countBeforeReject = await page.locator('#gallery .card').count();
+  const fakePngPath = path.join(shotsDir, 'tmp-fake.png');
+  const svgPath = path.join(shotsDir, 'tmp-bad.svg');
+  const bigPngPath = path.join(shotsDir, 'tmp-oversize.png');
+  fs.writeFileSync(fakePngPath, 'not a real png');
+  fs.writeFileSync(svgPath, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
+  const bigBuf = Buffer.alloc(5 * 1024 * 1024 + 16, 0);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bigBuf, 0);
+  fs.writeFileSync(bigPngPath, bigBuf);
+
+  try {
+    for (const [label, badPath] of [['fake-png', fakePngPath], ['svg', svgPath], ['oversize', bigPngPath]]) {
+      await page.setInputFiles('#file-input', badPath);
+      await page.waitForFunction(
+        () => document.getElementById('upload-status')?.getAttribute('data-error') === 'true',
+        null,
+        { timeout: 3000 }
+      );
+      assert.equal(await page.locator('#gallery .card').count(), countBeforeReject, `Rejected ${label} unexpectedly added a card`);
+    }
+  } finally {
+    for (const p of [fakePngPath, svgPath, bigPngPath]) {
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+  }
+
+  await page.locator('#gallery .card[data-custom="true"] .embed-select-btn').first().click();
+  const customEmbed = await page.locator('#embed-code').textContent();
+  const customNote = (await page.locator('#embed-note').textContent()) || '';
+  assert.ok(customEmbed.includes('https://alperenk.com/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card: ${customEmbed}`);
+  assert.ok(customEmbed.includes('./assets/'), `Expected ./assets/ path for custom upload: ${customEmbed}`);
+  assert.ok(customNote.includes('src'), `Expected custom src note, got: ${customNote}`);
+  console.log('PASS Test F: Full-URL embed snippets & upload guardrails (fake PNG, SVG, >5MB) verified.');
+
   // Test C2: Minimal embed-example.html
   await page.goto(`${baseUrl}/embed-example.html`, { waitUntil: 'networkidle' });
   const embedded = page.locator('ascii-qr');
