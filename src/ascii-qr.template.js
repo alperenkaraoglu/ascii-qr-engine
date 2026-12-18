@@ -338,7 +338,7 @@
             display: inline-block;
             position: relative;
             line-height: 0;
-            border-radius: 22px;
+            border-radius: var(--aq-radius, 22px);
             outline: none;
             cursor: pointer;
             user-select: none;
@@ -365,13 +365,13 @@
           }
           .frame {
             position: relative;
-            border-radius: 22px;
+            border-radius: var(--aq-radius, 22px);
             overflow: hidden;
             display: block;
           }
           canvas {
             display: block;
-            border-radius: 22px;
+            border-radius: var(--aq-radius, 22px);
           }
           slot {
             display: none;
