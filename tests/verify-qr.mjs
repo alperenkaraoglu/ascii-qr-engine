@@ -369,8 +369,16 @@ try {
   assert.ok(customPreview.includes('data:image/'), `Expected compact data:image preview, got: ${customPreview}`);
   assert.ok(customFull && customFull.includes('src="data:image/'), `Expected full inline data:image URI in data-full-code`);
   assert.ok(customFull.includes('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js'), `Missing full script URL for custom card`);
-  assert.ok(customNote.includes('gömüldü'), `Expected inline embed note, got: ${customNote}`);
+  assert.ok(customNote.includes('embedded'), `Expected English inline embed note, got: ${customNote}`);
   await page.locator('#embed-panel').screenshot({ path: path.join(shotsDir, '06-custom-embed-panel.png') });
+
+  // Verify EN/TR language toggle
+  assert.equal(await page.locator('#sec-label').textContent(), 'SHOWCASE // FIXED COLLECTION');
+  await page.locator('.lang-btn[data-lang="tr"]').click();
+  assert.equal(await page.locator('#sec-label').textContent(), 'VİTRİN // SABİT KOLEKSİYON');
+  assert.equal(await page.locator('#upload-btn-label').textContent(), 'Kendi Görselini Dene');
+  await page.locator('.lang-btn[data-lang="en"]').click();
+  assert.equal(await page.locator('#sec-label').textContent(), 'SHOWCASE // FIXED COLLECTION');
 
   // Verify the exact copied Tek Parça snippet works standalone (using local ascii-qr.js to stay offline)
   const localSnippet = customFull.replace('https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js', `${baseUrl}/ascii-qr.js`);

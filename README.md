@@ -1,39 +1,45 @@
 # ASCII QR Engine
 
-Metin ASCII art veya görsel girdilerini (`PNG`, `JPG`, `WebP`), üzerine gelindiğinde (`hover`) veya dokunulduğunda fiziksel piksel göçüyle gerçek ve taranabilir bir QR koda dönüştüren bağımsız Web Component (`<ascii-qr>`) ve vitrin arayüzü.
+A zero-dependency Web Component (`<ascii-qr>`) and interactive showcase that transforms text ASCII art or images (`PNG`, `JPG`, `WebP`) into real, scannable QR codes via physical pixel migration on hover or tap.
 
-![ASCII QR Engine Vitrin Önizlemesi](./docs/preview.png)
+**Live Demo:** [alperenk.com/ascii-qr-engine](https://alperenk.com/ascii-qr-engine/) · **GitHub Pages Mirror:** [alperenkaraoglu.github.io/ascii-qr-engine](https://alperenkaraoglu.github.io/ascii-qr-engine/)
 
-## Öne Çıkan Özellikler
+<p align="center">
+  <img src="./docs/demo.gif" alt="ASCII QR Engine live hover-to-QR morph demo" width="324" />
+</p>
 
-- **Tek Dosya, Sıfır Bağımlılık:** `ascii-qr.js` herhangi bir framework veya harici kütüphane gerektirmeden tüm modern tarayıcılarda çalışır.
-- **Gerçek Fiziksel Piksel Göçü (`Uint32Array`):** Fade hilesi olmadan her mürekkep pikseli en yakın (`nearest-neighbor`) QR modülüne quadratic Bézier yörüngesiyle kayar; geri dönüşte 0 piksel farkla orijinal haline oturur.
-- **Hız Korumalı Spring Fiziği:** `120 Hz` alt adımlı critically-damped spring fiziği sayesinde yarı yolda imleç çekilse bile momentum korunarak pürüzsüz geri dönüş sağlar; `prefers-reduced-motion` destekler.
-- **Metin ASCII & Görsel (`src`) Desteği:** Hem `<pre>` içi metin ASCII art'ları hem görselleri destekler; şeffaf PNG'ler ve fotoğraf/gradyan sahneler (edge-clamp) dahil otomatik kırpar.
-- **Otomatik Renk Paleti & Kontrast Kalibrasyonu (`theme="auto"`):** Yüklenen görselin zemin ve baskın rengini çıkarır, WCAG kontrastını koruyarak QR okunabilirliğini garanti eder.
-- **9 Sabit Vitrin Kartı & Özel Yükleme ([index.html](./index.html)):** Sabit vitrin kartlarının yanı sıra `Kendi Görselini Dene` ile eklenen görseller (`PNG`, `JPG`, `WEBP` · en fazla `5 MB` · maks. `4096×4096 px` · en fazla `12` özel kart) anında palet uyumlu test edilebilir, tek tıkla kaldırılabilir ve iki biçimde gömme kodu üretir: **Tek Parça** *(görsel maks. `256 px` WebP `data:` URI olarak kodun içine gömülür, dosya eklemeden doğrudan yapıştırılır)* veya **Kısa Kod** *(`./assets/<dosya>` yolu)*.
+![ASCII QR Engine 9-Card Showcase Preview](./docs/preview.png)
 
-## Hızlı Gömme (2 Satır)
+## Features
 
-Hiçbir dosya indirmeden şu iki satırı sitene yapıştırman yeterlidir:
+- **Single File, Zero Dependencies:** `ascii-qr.js` works in all modern browsers with no framework or external runtime dependencies.
+- **Physical Pixel Migration (`Uint32Array`):** No fade tricks — every ink pixel physically travels to its nearest-neighbor QR module along a quadratic Bézier curve and returns with `0 px` diff.
+- **Velocity-Preserving Spring Physics:** `120 Hz` sub-stepped critically-damped spring physics preserves momentum even when the cursor leaves mid-transition; respects `prefers-reduced-motion`.
+- **Text ASCII & Image (`src`) Support:** Supports both `<pre>` text ASCII art and raster images (`PNG`, `JPG`, `WebP`), including transparent PNGs and full-bleed photo/gradient scenes (`edge-clamp`).
+- **HSL Hue-Preserving Auto Palette (`theme="auto"`):** Extracts the image's main color theme while keeping WCAG contrast high enough for reliable QR scanning across light, dark, and mid-tone images.
+- **9-Card Showcase & Custom Upload ([index.html](./index.html)):** Includes 9 locked showcase cards, EN/TR language toggle (default English), client-side upload guardrails (`PNG`/`JPG`/`WebP` MIME + magic-byte, max `5 MB`, `4096×4096 px`, max `12` custom cards), and two embed modes for custom uploads: **Self-Contained** *(compresses up to `256 px` WebP `data:` URI inline — paste and go)* or **Short Code** *(`./assets/<file>` path)*.
+
+## Quick Embed (2 Lines)
+
+Paste these two lines into any HTML page — no files to download:
 
 ```html
 <script src="https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js"></script>
 <ascii-qr value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
 
-### Görsel ve Özel ASCII Kullanımı
+### Image & Custom ASCII Examples
 
 ```html
-<!-- Görsel + otomatik zemin/renk paleti -->
+<!-- Image + automatic hue-preserving QR color palette -->
 <script src="https://alperenkaraoglu.github.io/ascii-qr-engine/ascii-qr.js"></script>
 <ascii-qr src="https://alperenkaraoglu.github.io/ascii-qr-engine/assets/10-sky-bird.jpg" theme="auto" value="https://github.com/alperenkaraoglu"></ascii-qr>
 ```
 
-Kendi sunucunda barındırmak istersen `ascii-qr.js` dosyasını indirip `<script src="./ascii-qr.js"></script>` biçiminde yerel yoldan da çağırabilirsin.
+To self-host, download `ascii-qr.js` into your project and reference `<script src="./ascii-qr.js"></script>`.
 
 ```html
-<!-- Özel metin ASCII art -->
+<!-- Custom text ASCII art -->
 <ascii-qr theme="dark-gold" value="https://example.com" size="320">
   <pre>
    /\
@@ -43,36 +49,36 @@ Kendi sunucunda barındırmak istersen `ascii-qr.js` dosyasını indirip `<scrip
 </ascii-qr>
 ```
 
-## Nitelikler
+## Attributes
 
-| Nitelik | Varsayılan | Açıklama |
+| Attribute | Default | Description |
 | --- | --- | --- |
-| `value` | `https://github.com/alperenkaraoglu` | QR kodun taşıyacağı URL veya metin |
-| `src` | yok | Görsel yolu veya data URI (`PNG`, `JPG`, `WebP`) |
-| `theme` | `dark-gold` (metin) / `auto` (görsel) | `auto`, `dark-gold`, `gold-dark`, `mono`, `light`, `dark-mono` |
-| `size` | `360` | Piksel cinsinden kare boyut (`160..1024`) |
-| `accent` | temaya göre | Başlangıç vurgu rengi |
-| `bg` | temaya göre | Başlangıç arka plan rengi |
-| `qr-fg` | temaya göre | QR modüllerinin rengi |
-| `qr-bg` | temaya göre | QR arka plan (quiet zone) rengi |
-| `label` | otomatik | Erişilebilirlik (`aria-label`) açıklaması |
+| `value` | `https://github.com/alperenkaraoglu` | URL or text encoded in the QR code |
+| `src` | none | Image path, URL, or `data:` URI (`PNG`, `JPG`, `WebP`) |
+| `theme` | `dark-gold` (text) / `auto` (image) | `auto`, `dark-gold`, `gold-dark`, `mono`, `light`, `dark-mono` |
+| `size` | `360` | Square size in CSS pixels (`160..1024`) |
+| `accent` | per theme | Initial foreground accent color |
+| `bg` | per theme | Initial background color |
+| `qr-fg` | per theme | QR module foreground color |
+| `qr-bg` | per theme | QR quiet-zone background color |
+| `label` | automatic | Accessibility (`aria-label`) description |
 
-## Workspace Skill'i
+## Workspace Skill
 
-Bu repo aynı zamanda ajan iş akışı için [SKILL.md](./.agents/skills/ascii-qr-engine/SKILL.md) skill tanımını da içerir:
+This repository also includes the agent workflow skill at [SKILL.md](./.agents/skills/ascii-qr-engine/SKILL.md):
 
-- Geçiş estetiği ve hareket hissi için `apple-design` ilkeleri
-- Hover sonrası gerçek QR okunabilirliği için Playwright + `jsQR` doğrulaması
-- Başka sitelere kolay gömülebilir tek dosya çıktısı
+- Motion feel and transition polish guided by `apple-design` principles
+- Real QR scannability verification via Playwright + `jsQR`
+- Single-file embeddable Web Component output
 
-## Geliştirme ve Doğrulama
+## Development & Verification
 
 ```bash
 npm install
 npm run build   # src/ascii-qr.template.js + qrcode-generator -> ascii-qr.js & assets-inline.js
-npm test        # Playwright + jsQR ile vitrin, renk paleti, geri dönüş ve file:// testleri
+npm test        # Playwright + jsQR verification (9 showcase cards, color palettes, return diff, upload guardrails, file://)
 ```
 
-## Lisans
+## License
 
 [MIT](./LICENSE)
